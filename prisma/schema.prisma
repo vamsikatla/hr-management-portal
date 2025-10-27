@@ -1,0 +1,260 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model User {
+  id            String    @id @default(cuid())
+  name          String?
+  email         String    @unique
+  password      String?
+  emailVerified DateTime?
+  image         String?
+  role          String    @default("EMPLOYEE")
+  employeeId    String?   @unique
+  phone         String?
+  address       String?
+  dateOfBirth   DateTime?
+  joinDate      DateTime?
+  salary        Float?
+  designation   String?
+  departmentId  String?
+  managerId     String?
+  isActive      Boolean   @default(true)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  accounts     Account[]
+  sessions     Session[]
+  department   Department? @relation(fields: [departmentId], references: [id])
+  manager      User?       @relation("ManagerEmployee", fields: [managerId], references: [id])
+  subordinates User[]      @relation("ManagerEmployee")
+  leaves       Leave[]
+  attendance   Attendance[]
+  payrolls     Payroll[]
+  performance  Performance[]
+  documents    Document[]
+  applications JobApplication[]
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+// Role values: ADMIN, HR, EMPLOYEE
+
+model Department {
+  id          String @id @default(cuid())
+  name        String @unique
+  description String?
+  headId      String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  employees User[]
+  jobs      Job[]
+}
+
+model Attendance {
+  id        String    @id @default(cuid())
+  userId    String
+  date      DateTime
+  status    String @default("PRESENT")
+  checkIn   DateTime?
+  checkOut  DateTime?
+  hoursWorked Float?
+  notes     String?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, date])
+}
+
+// AttendanceStatus values: PRESENT, ABSENT, LATE, HALF_DAY, REMOTE
+
+model Leave {
+  id          String      @id @default(cuid())
+  userId      String
+  type        String
+  startDate   DateTime
+  endDate     DateTime
+  days        Int
+  reason      String?
+  status      String @default("PENDING")
+  approvedBy  String?
+  approvedAt  DateTime?
+  rejectedAt  DateTime?
+  comments    String?
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// LeaveType values: CASUAL, SICK, EARNED, MATERNITY, PATERNITY, EMERGENCY
+// LeaveStatus values: PENDING, APPROVED, REJECTED
+
+model Payroll {
+  id          String   @id @default(cuid())
+  userId      String
+  month       String
+  year        Int
+  basicSalary Float
+  hra         Float    @default(0)
+  allowances  Float    @default(0)
+  bonus       Float    @default(0)
+  overtime    Float    @default(0)
+  deductions  Float    @default(0)
+  tax         Float    @default(0)
+  pf          Float    @default(0)
+  netSalary   Float
+  status      String @default("PENDING")
+  generatedAt DateTime @default(now())
+  paidAt      DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, month, year])
+}
+
+// PayrollStatus values: PENDING, PROCESSED, PAID
+
+model Performance {
+  id          String   @id @default(cuid())
+  userId      String
+  reviewerId  String
+  period      String
+  goals       String?
+  achievements String?
+  rating      Float?
+  feedback    String?
+  status      String @default("DRAFT")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// PerformanceStatus values: DRAFT, SUBMITTED, REVIEWED, APPROVED
+
+model Job {
+  id           String   @id @default(cuid())
+  title        String
+  description  String
+  requirements String?
+  location     String?
+  salary       String?
+  type         String  @default("FULL_TIME")
+  status       String @default("ACTIVE")
+  departmentId String
+  postedBy     String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  department   Department @relation(fields: [departmentId], references: [id])
+  applications JobApplication[]
+}
+
+// JobType values: FULL_TIME, PART_TIME, CONTRACT, INTERNSHIP
+// JobStatus values: ACTIVE, CLOSED, DRAFT
+
+model JobApplication {
+  id         String            @id @default(cuid())
+  jobId      String
+  userId     String?
+  name       String
+  email      String
+  phone      String?
+  resume     String?
+  coverLetter String?
+  status     String @default("APPLIED")
+  appliedAt  DateTime          @default(now())
+  updatedAt  DateTime          @updatedAt
+
+  job  Job   @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  user User? @relation(fields: [userId], references: [id])
+}
+
+// ApplicationStatus values: APPLIED, SHORTLISTED, INTERVIEWED, SELECTED, REJECTED
+
+model Document {
+  id          String      @id @default(cuid())
+  userId      String?
+  title       String
+  description String?
+  fileName    String
+  fileUrl     String
+  fileSize    Int?
+  mimeType    String?
+  category    String @default("OTHER")
+  isPublic    Boolean     @default(false)
+  uploadedBy  String
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  user User? @relation(fields: [userId], references: [id])
+}
+
+// DocumentCategory values: POLICY, TEMPLATE, OFFER_LETTER, ID_PROOF, RESUME, OTHER
+
+model Announcement {
+  id          String   @id @default(cuid())
+  title       String
+  content     String
+  priority    String @default("NORMAL")
+  targetRoles String?
+  departments String?
+  isActive    Boolean  @default(true)
+  createdBy   String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+// Priority values: LOW, NORMAL, HIGH, URGENT
+
+model Holiday {
+  id          String   @id @default(cuid())
+  name        String
+  date        DateTime
+  description String?
+  isOptional  Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
